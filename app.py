@@ -16,7 +16,7 @@ warnings.filterwarnings("ignore")
 
 ROOT_DIR = Path(__file__).resolve().parent
 sys.path.append(str(ROOT_DIR / "src"))
-from metrics import evaluate_forecast, make_fourier_terms
+from metrics import evaluate_forecast, make_fourier_terms, seasonal_naive_drift_forecast
 
 DATA_DIR = ROOT_DIR / "Data" / "processed"
 RES_DIR = ROOT_DIR / "results"
@@ -42,6 +42,7 @@ THEME = {
     "amber": "#D97706",        # Solar series accent
     "crimson": "#DC2626",      # Net thermal / trend accent
     "indigo": "#4F46E5",       # Benchmark accent
+    "teal": "#0D9488",         # Seasonal Naive + Drift accent
 }
 
 st.markdown(
@@ -432,6 +433,50 @@ def recursive_xgb_predict(model: XGBRegressor, hist_df: pd.DataFrame, fut_df: pd
     return np.asarray(preds, dtype=float)
 
 
+@st.cache_data(show_spinner=False)
+def compute_rolling_snaive_drift(df: pd.DataFrame, is_california: bool) -> pd.DataFrame:
+    """Compare Seasonal Naive (s=24) vs. Seasonal Naive + Drift (s=24, win=168) across 24h & 168h."""
+    df = df.reset_index(drop=True)
+    if is_california:
+        test_start = int(df.index[df["Year"] == 2026].min())
+        n_origins = 20
+    else:
+        test_start = int(df.index[df["Time"] >= "2025-04-01 00:00:00"].min())
+        n_origins = 15
+
+    max_origin = len(df) - 168 - 1
+    if max_origin <= test_start:
+        return pd.DataFrame()
+
+    origins = np.linspace(test_start, max_origin, n_origins, dtype=int)
+    rows = []
+    for horizon in [24, 168]:
+        actuals, preds_s24, preds_drift = [], [], []
+        for origin in origins:
+            y_hist = df["Demand_MW"].iloc[:origin].to_numpy(dtype=float)
+            y_true = df["Demand_MW"].iloc[origin : origin + horizon].to_numpy(dtype=float)
+            actuals.append(y_true)
+            preds_s24.append(np.tile(y_hist[-24:], int(np.ceil(horizon / 24)))[:horizon])
+            preds_drift.append(
+                seasonal_naive_drift_forecast(
+                    y_hist, horizon=horizon, season_length=24, drift_window=168
+                )
+            )
+
+        y_all = np.concatenate(actuals)
+        m_s24 = evaluate_forecast(y_all, np.concatenate(preds_s24), model_name="Seasonal_Naive_24h")
+        m_s24["Horizon"] = f"{horizon}h"
+        m_drf = evaluate_forecast(
+            y_all, np.concatenate(preds_drift), model_name="Seasonal_Naive_Drift_24h (win=168)"
+        )
+        m_drf["Horizon"] = f"{horizon}h"
+        rows.extend([m_s24, m_drf])
+
+    return pd.DataFrame(rows)[
+        ["Horizon", "Model", "MAE_MW", "RMSE_MW", "MAPE_pct", "sMAPE_pct", "NRMSE_pct"]
+    ]
+
+
 # -------------------------------------------------------------------------
 # LOAD DATA & SIDEBAR CONTROLS
 # -------------------------------------------------------------------------
@@ -739,7 +784,7 @@ with tab4:
         f"""
         <div class="card-header">
             <div class="card-header-title">Interactive Out-of-Sample Forecasting Simulator — {grid_short}</div>
-            <div class="card-header-sub">Run live multi-horizon forecasts on unseen test windows using classical harmonic and gradient-boosted lag models.</div>
+            <div class="card-header-sub">Run live multi-horizon forecasts on unseen test windows using classical harmonic, drift-adjusted seasonal naive, and gradient-boosted lag models.</div>
         </div>
         """,
         unsafe_allow_html=True,
@@ -775,8 +820,19 @@ with tab4:
     with f_col3:
         models_selected = st.multiselect(
             "Models to Evaluate",
-            ["XGBoost (Causal Lags)", "Fourier-ARIMA (2,1,1)", "Seasonal Naive (s=24)", "Holt-Winters (s=24)"],
-            default=["XGBoost (Causal Lags)", "Fourier-ARIMA (2,1,1)", "Seasonal Naive (s=24)"],
+            [
+                "XGBoost (Causal Lags)",
+                "Fourier-ARIMA (2,1,1)",
+                "Seasonal Naive (s=24)",
+                "Seasonal Naive + Drift (s=24)",
+                "Holt-Winters (s=24)",
+            ],
+            default=[
+                "XGBoost (Causal Lags)",
+                "Fourier-ARIMA (2,1,1)",
+                "Seasonal Naive (s=24)",
+                "Seasonal Naive + Drift (s=24)",
+            ],
         )
 
     if st.button("Execute Forecast Simulation", type="primary"):
@@ -791,6 +847,11 @@ with tab4:
 
             if "Seasonal Naive (s=24)" in models_selected:
                 preds_dict["Seasonal Naive (s=24)"] = np.tile(y_hist[-24:], int(np.ceil(horizon_choice / 24)))[:horizon_choice]
+
+            if "Seasonal Naive + Drift (s=24)" in models_selected:
+                preds_dict["Seasonal Naive + Drift (s=24)"] = seasonal_naive_drift_forecast(
+                    y_hist, horizon=horizon_choice, season_length=24, drift_window=168
+                )
 
             if "Holt-Winters (s=24)" in models_selected:
                 hw = ExponentialSmoothing(y_hist[-1080:], trend="add", seasonal="add", seasonal_periods=24).fit(optimized=True)
@@ -836,6 +897,7 @@ with tab4:
                 "XGBoost (Causal Lags)": THEME["emerald"],
                 "Fourier-ARIMA (2,1,1)": THEME["blue"],
                 "Seasonal Naive (s=24)": THEME["amber"],
+                "Seasonal Naive + Drift (s=24)": THEME["teal"],
                 "Holt-Winters (s=24)": THEME["crimson"],
                 "EIA Official Forecast": THEME["indigo"],
             }
@@ -846,7 +908,7 @@ with tab4:
                     line=dict(
                         color=model_colors.get(m_name, THEME["blue"]),
                         width=2.3,
-                        dash="dot" if "EIA" in m_name else "solid",
+                        dash="dot" if "EIA" in m_name else ("dash" if "Drift" in m_name else "solid"),
                     ),
                 ))
                 live_metrics.append(evaluate_forecast(y_true, y_hat, model_name=m_name))
@@ -869,6 +931,11 @@ with tab4:
         """,
         unsafe_allow_html=True,
     )
+
+    st.caption(f"Rolling-Origin Drift Ablation — {grid_short} (Seasonal Naive vs. Seasonal Naive + Drift, 24h vs. 168h)")
+    drift_ablation_df = compute_rolling_snaive_drift(active_df, is_cal)
+    if not drift_ablation_df.empty:
+        st.dataframe(drift_ablation_df, use_container_width=True, hide_index=True)
 
     b1, b2 = st.columns(2)
     with b1:

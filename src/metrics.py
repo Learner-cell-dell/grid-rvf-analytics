@@ -24,6 +24,43 @@ def evaluate_forecast(y_true: np.ndarray, y_pred: np.ndarray, model_name: str = 
     }
 
 
+def seasonal_naive_drift_forecast(
+    y_hist: np.ndarray | pd.Series,
+    horizon: int,
+    season_length: int = 24,
+    drift_window: int | None = None,
+) -> np.ndarray:
+    """
+    Forecast `horizon` steps ahead using Seasonal Naive + linear drift:
+        y_hat_{t+h} = y_{t+h - s} + h * drift_hat
+    Estimated strictly from historical observations `y_hist` (no future leakage).
+    """
+    if horizon <= 0:
+        return np.array([], dtype=float)
+
+    y = np.asarray(y_hist, dtype=float)
+    y = y[np.isfinite(y)]
+    n = len(y)
+    if n == 0:
+        return np.zeros(horizon, dtype=float)
+    if n == 1:
+        return np.full(horizon, float(y[0]), dtype=float)
+
+    drift_slice = (
+        y[-drift_window:]
+        if (drift_window is not None and drift_window > 1 and n > drift_window)
+        else y
+    )
+    diffs = np.diff(drift_slice)
+    drift_per_step = float(np.mean(diffs)) if len(diffs) > 0 else 0.0
+
+    s = max(1, min(int(season_length), n))
+    template = y[-s:]
+    steps = np.arange(1, horizon + 1, dtype=float)
+    seasonal_part = np.array([template[(h - 1) % s] for h in range(1, horizon + 1)], dtype=float)
+    return seasonal_part + steps * drift_per_step
+
+
 def make_fourier_terms(n_steps: int, periods_orders: list[tuple[float, int]], start_idx: int = 0) -> pd.DataFrame:
     """Generate deterministic sin/cos Fourier harmonics for multiple seasonalities (e.g., 24, 168, 8760)."""
     t = np.arange(start_idx, start_idx + n_steps)
