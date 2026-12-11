@@ -76,49 +76,53 @@ st.markdown(
         z-index: 1004 !important;
     }}
 
-    header[data-testid="stHeader"] button,
-    header[data-testid="stHeader"] [role="button"] {{
-        pointer-events: auto !important;
+    /* Always-visible, emerald-bordered sidebar reopen button docked cleanly below top bar */
+    [data-testid="stSidebarCollapsedControl"],
+    [data-testid="stSidebarCollapsedControl"] *,
+    [data-testid="collapsedControl"],
+    [data-testid="collapsedControl"] * {{
+        opacity: 1 !important;
+        visibility: visible !important;
     }}
 
-    /* Prominent, cleanly docked button to reopen the left sidebar when collapsed */
     [data-testid="stSidebarCollapsedControl"],
-    [data-testid="stSidebarCollapsedControl"] button,
+    [data-testid="stSidebarCollapsedControl"] > button,
     [data-testid="collapsedControl"],
-    [data-testid="collapsedControl"] button {{
+    [data-testid="collapsedControl"] > button {{
         position: fixed !important;
         top: 6.05rem !important;
-        left: 1rem !important;
+        left: 0.85rem !important;
         pointer-events: auto !important;
         z-index: 1005 !important;
         display: inline-flex !important;
         align-items: center !important;
         justify-content: center !important;
-        gap: 0.35rem !important;
+        width: 2.35rem !important;
         min-width: 2.35rem !important;
         height: 2.35rem !important;
-        padding: 0 0.65rem !important;
+        padding: 0 !important;
         background-color: {THEME["surface"]} !important;
         color: {THEME["emerald"]} !important;
-        border: 1.5px solid {THEME["emerald"]} !important;
+        border: 2px solid {THEME["emerald"]} !important;
         border-radius: 8px !important;
-        box-shadow: 0 4px 12px rgba(15, 41, 34, 0.14) !important;
-        opacity: 1 !important;
-        visibility: visible !important;
+        box-shadow: 0 4px 12px rgba(15, 41, 34, 0.16) !important;
         transition: transform 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease !important;
     }}
 
     [data-testid="stSidebarCollapsedControl"]:hover,
-    [data-testid="collapsedControl"]:hover {{
+    [data-testid="stSidebarCollapsedControl"] > button:hover,
+    [data-testid="collapsedControl"]:hover,
+    [data-testid="collapsedControl"] > button:hover {{
         background-color: #ECFDF5 !important;
         transform: translateY(-1px) !important;
-        box-shadow: 0 6px 14px rgba(4, 120, 87, 0.2) !important;
+        box-shadow: 0 6px 14px rgba(4, 120, 87, 0.24) !important;
     }}
 
     [data-testid="stSidebarCollapsedControl"] svg,
     [data-testid="collapsedControl"] svg {{
         color: {THEME["emerald"]} !important;
         fill: {THEME["emerald"]} !important;
+        stroke: {THEME["emerald"]} !important;
         width: 1.15rem !important;
         height: 1.15rem !important;
     }}
@@ -185,7 +189,7 @@ st.markdown(
         margin-right: auto !important;
         padding-top: 6.75rem !important;
         padding-bottom: 2.5rem !important;
-        padding-left: 2.5rem !important;
+        padding-left: 3.6rem !important;
         padding-right: 2.5rem !important;
     }}
 
@@ -324,7 +328,7 @@ st.markdown(
         .block-container,
         [data-testid="stMainBlockContainer"] {{
             padding-top: 8.5rem !important;
-            padding-left: 1.25rem !important;
+            padding-left: 3.6rem !important;
             padding-right: 1.25rem !important;
         }}
     }}
