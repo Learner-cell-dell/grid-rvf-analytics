@@ -7,6 +7,7 @@ import plotly.express as px
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 import streamlit as st
+import streamlit.components.v1 as components
 from statsmodels.tsa.seasonal import MSTL
 from statsmodels.tsa.holtwinters import ExponentialSmoothing
 from statsmodels.tsa.arima.model import ARIMA
@@ -69,62 +70,21 @@ st.markdown(
         color: {THEME["navy"]} !important;
     }}
 
-    /* Keep header transparent while ensuring interactive sidebar toggle stays clickable */
+    /* Keep header transparent while ensuring all header buttons stay visible and clickable */
     header[data-testid="stHeader"] {{
         background: transparent !important;
-        pointer-events: none;
         z-index: 1004 !important;
     }}
 
-    /* Always-visible, emerald-bordered sidebar reopen button docked cleanly below top bar */
+    header[data-testid="stHeader"] button,
+    header[data-testid="stHeader"] [role="button"],
     [data-testid="stSidebarCollapsedControl"],
     [data-testid="stSidebarCollapsedControl"] *,
     [data-testid="collapsedControl"],
     [data-testid="collapsedControl"] * {{
         opacity: 1 !important;
         visibility: visible !important;
-    }}
-
-    [data-testid="stSidebarCollapsedControl"],
-    [data-testid="stSidebarCollapsedControl"] > button,
-    [data-testid="collapsedControl"],
-    [data-testid="collapsedControl"] > button {{
-        position: fixed !important;
-        top: 6.05rem !important;
-        left: 0.85rem !important;
         pointer-events: auto !important;
-        z-index: 1005 !important;
-        display: inline-flex !important;
-        align-items: center !important;
-        justify-content: center !important;
-        width: 2.35rem !important;
-        min-width: 2.35rem !important;
-        height: 2.35rem !important;
-        padding: 0 !important;
-        background-color: {THEME["surface"]} !important;
-        color: {THEME["emerald"]} !important;
-        border: 2px solid {THEME["emerald"]} !important;
-        border-radius: 8px !important;
-        box-shadow: 0 4px 12px rgba(15, 41, 34, 0.16) !important;
-        transition: transform 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease !important;
-    }}
-
-    [data-testid="stSidebarCollapsedControl"]:hover,
-    [data-testid="stSidebarCollapsedControl"] > button:hover,
-    [data-testid="collapsedControl"]:hover,
-    [data-testid="collapsedControl"] > button:hover {{
-        background-color: #ECFDF5 !important;
-        transform: translateY(-1px) !important;
-        box-shadow: 0 6px 14px rgba(4, 120, 87, 0.24) !important;
-    }}
-
-    [data-testid="stSidebarCollapsedControl"] svg,
-    [data-testid="collapsedControl"] svg {{
-        color: {THEME["emerald"]} !important;
-        fill: {THEME["emerald"]} !important;
-        stroke: {THEME["emerald"]} !important;
-        width: 1.15rem !important;
-        height: 1.15rem !important;
     }}
 
     /* Permanently Locked Full-Width Top Header Bar (Never Moves When Sidebar Toggles) */
@@ -189,7 +149,7 @@ st.markdown(
         margin-right: auto !important;
         padding-top: 6.75rem !important;
         padding-bottom: 2.5rem !important;
-        padding-left: 3.6rem !important;
+        padding-left: 2.5rem !important;
         padding-right: 2.5rem !important;
     }}
 
@@ -328,7 +288,7 @@ st.markdown(
         .block-container,
         [data-testid="stMainBlockContainer"] {{
             padding-top: 8.5rem !important;
-            padding-left: 3.6rem !important;
+            padding-left: 1.25rem !important;
             padding-right: 1.25rem !important;
         }}
     }}
@@ -336,6 +296,53 @@ st.markdown(
     """,
     unsafe_allow_html=True,
 )
+
+
+def render_sidebar_reopen_button() -> None:
+    """Render an always-visible button that triggers Streamlit's sidebar toggle control."""
+    components.html(
+        """
+        <div style="display:flex;align-items:center;gap:0.5rem;padding:0.1rem 0;">
+            <button id="rvf-sidebar-toggle" type="button" style="
+                display:inline-flex;align-items:center;gap:0.45rem;
+                background:#FFFFFF;color:#047857;border:1.5px solid #047857;
+                border-radius:8px;padding:0.38rem 0.8rem;font-size:0.82rem;
+                font-weight:700;cursor:pointer;box-shadow:0 2px 6px rgba(15,41,34,0.08);
+                font-family:'Segoe UI',Inter,sans-serif;
+            ">
+                <span>☰ Toggle Filter Sidebar</span>
+            </button>
+        </div>
+        <script>
+        (function() {
+            const btn = document.getElementById("rvf-sidebar-toggle");
+            if (!btn) return;
+            btn.addEventListener("click", function() {
+                const doc = window.parent ? window.parent.document : document;
+                const selectors = [
+                    '[data-testid="stSidebarCollapsedControl"] button',
+                    '[data-testid="stSidebarCollapsedControl"]',
+                    '[data-testid="collapsedControl"] button',
+                    '[data-testid="collapsedControl"]',
+                    'section[data-testid="stSidebar"] button[aria-label*="Close"]',
+                    'section[data-testid="stSidebar"] button[aria-label*="sidebar"]',
+                    'header[data-testid="stHeader"] button[aria-label*="sidebar"]',
+                    'header[data-testid="stHeader"] button[aria-label*="Sidebar"]',
+                    'header[data-testid="stHeader"] button'
+                ];
+                for (const sel of selectors) {
+                    const el = doc.querySelector(sel);
+                    if (el) {
+                        el.click();
+                        return;
+                    }
+                }
+            });
+        })();
+        </script>
+        """,
+        height=44,
+    )
 
 
 def style_figure(fig: go.Figure, title: str = "", height: int = 430, show_legend: bool = True) -> go.Figure:
@@ -595,6 +602,8 @@ st.markdown(
     """,
     unsafe_allow_html=True,
 )
+
+render_sidebar_reopen_button()
 
 if len(filt_df) < 48:
     st.warning("Selected filter contains fewer than 48 hours. Please widen the date range or climatic regime.")
